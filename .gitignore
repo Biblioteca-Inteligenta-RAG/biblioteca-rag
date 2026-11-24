@@ -1,0 +1,10 @@
+# Fisiere care NU intra in Git
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+models/*
+data/*
+!models/.gitkeep
+!data/.gitkeep
