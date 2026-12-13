@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+psutil>=5.9
+pytest>=8.0
+httpx2>=2.0
