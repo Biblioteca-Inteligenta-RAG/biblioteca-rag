@@ -1,6 +1,7 @@
 import time
 from pathlib import Path
 
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, Request
@@ -15,6 +16,13 @@ app = FastAPI(
     version="0.1.0",
     docs_url=None,   # oprim pagina implicită (care folosește internetul)
     redoc_url=None,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 STATIC_DIR = Path(__file__).parent / "static"
