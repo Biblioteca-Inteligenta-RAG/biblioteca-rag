@@ -9,9 +9,9 @@ from src.backend import config
 
 # Rutele pe care le măsurăm și numele lor în /metrics
 TRACKED = {
-    ("POST", "/api/documents"): "upload",
-    ("POST", "/api/search"): "search",
-    ("POST", "/api/ask"): "qa",
+    ("POST", "/api/v1/documents"): "upload",
+    ("POST", "/api/v1/search"): "search",
+    ("POST", "/api/v1/ask"): "qa",
 }
 MAX_SAMPLES = 1000  # păstrăm doar ultimele 1000 de măsurători
 
