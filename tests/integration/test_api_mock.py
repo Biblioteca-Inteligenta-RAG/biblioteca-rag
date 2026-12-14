@@ -74,8 +74,12 @@ def test_upload_ok():
     r = client.post("/api/v1/documents/upload", files={"file": ("notite.txt", b"Salut")})
     assert r.status_code == 201
     corp = r.json()
-    assert corp["filename"] == "notite.txt"
-    assert corp["size_bytes"] == 5
+    assert corp["document"]["filename"] == "notite.txt"
+    assert corp["document"]["file_size_bytes"] == 5
+    # telemetria din contract (TelemetryMetrics)
+    assert corp["telemetry"]["total_ms"] >= 0
+    assert corp["telemetry"]["ingestion_ms"] >= 0
+    assert corp["telemetry"]["ram_used_mb"] > 0
 
 
 def test_upload_tip_nepermis():
@@ -150,9 +154,10 @@ def test_documents_limita_invalida():
 def test_documents_stergere():
     document_id = client.post(
         "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
-    ).json()["document_id"]
+    ).json()["document"]["document_id"]
     r = client.delete(f"/api/v1/documents/{document_id}")
     assert r.status_code == 200
+    assert r.json() == {"document_id": document_id, "deleted": True}
     assert client.get("/api/v1/documents").json()["total"] == 0
 
 
@@ -176,7 +181,7 @@ def test_metrics():
 def test_documents_reindexare():
     document_id = client.post(
         "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
-    ).json()["document_id"]
+    ).json()["document"]["document_id"]
     r = client.post(f"/api/v1/documents/{document_id}/reindex")
     assert r.status_code == 200
     assert r.json()["status"] == "reindexed"
@@ -186,6 +191,11 @@ def test_documents_reindexare_inexistent():
     r = client.post("/api/v1/documents/doc_00000000/reindex")
     assert r.status_code == 404
     assert r.json()["error_code"] == "DOCUMENT_NOT_FOUND"
+
+
+def test_metrics_numara_intrebarile():
+    client.post("/api/v1/qa/ask", json={"question": "Ce este fotosinteza?"})
+    assert client.get("/api/v1/metrics").json()["requests"]["qa"] >= 1
 
 
 def test_metrics_percentile():
@@ -208,9 +218,9 @@ def test_docs_fara_internet():
 # ---------- stare documente și robustețe ----------
 def test_upload_format_si_status():
     r = client.post("/api/v1/documents/upload", files={"file": ("nota.md", b"# Salut")})
-    corp = r.json()
-    assert corp["format"] == "md"
-    assert corp["status"] == "received"
+    corp = r.json()["document"]
+    assert corp["file_format"] == "md"
+    assert corp["status"] == "pending"
     assert not list(config.UPLOAD_DIR.glob("*.tmp"))
 
 
@@ -218,9 +228,11 @@ def test_upload_cu_modul_ing_devine_indexed(monkeypatch):
     from src.backend import services
 
     monkeypatch.setattr(services, "ingest_document", lambda path: {"pages": 3, "chunks": 7})
-    corp = client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}).json()
+    corp = client.post(
+        "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
+    ).json()["document"]
     assert corp["status"] == "indexed"
-    assert corp["pages"] == 3
+    assert corp["page_count"] == 3
     assert client.get("/api/v1/documents").json()["items"][0]["chunk_count"] == 7
 
 

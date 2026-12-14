@@ -8,8 +8,9 @@ from fastapi import APIRouter, Query
 
 from src.backend import config
 from src.backend.errors import AppError
+from src.backend.mappers import to_public
 from src.backend.storage import write_text_atomic
-from src.core.api_schemas import DocumentListResponse, DocumentPublicDTO
+from src.core.api_schemas import DocumentDeleteResponse, DocumentListResponse
 from src.core.schemas import DocumentFormat, IndexingStatus
 
 router = APIRouter()
@@ -26,32 +27,6 @@ def _read_all():
             if isinstance(data, dict) and "document_id" in data:
                 documents.append(data)
     return sorted(documents, key=lambda d: d.get("uploaded_at", ""))
-
-
-# Stările din fișele noastre vechi -> stările din contract (IndexingStatus)
-_STATUS_MAP = {"received": "pending", "indexed": "indexed"}
-
-
-def _to_public(meta: dict) -> DocumentPublicDTO | None:
-    """Transformă fișa documentului în forma din contract (DocumentPublicDTO).
-
-    Dacă fișa e incompletă sau stricată, întoarce None: nu blocăm lista din cauza ei.
-    """
-    try:
-        return DocumentPublicDTO(
-            document_id=meta["document_id"],
-            filename=meta["filename"],
-            title=Path(meta["filename"]).stem or meta["filename"],
-            file_format=meta["format"],
-            file_size_bytes=meta["size_bytes"],
-            page_count=meta.get("pages"),
-            chunk_count=meta.get("chunks", 0),
-            imported_at=meta["uploaded_at"],
-            status=_STATUS_MAP.get(meta.get("status"), "pending"),
-            access_level="PUBLIC",
-        )
-    except (KeyError, TypeError, ValueError):
-        return None
 
 
 def _find_meta_file(document_id: str):
@@ -72,7 +47,7 @@ def list_documents(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
-    documents = [d for d in map(_to_public, _read_all()) if d is not None]
+    documents = [d for d in map(to_public, _read_all()) if d is not None]
 
     # Filtre opționale din contract
     if status:
@@ -92,7 +67,7 @@ def list_documents(
     )
 
 
-@router.delete("/documents/{document_id}")
+@router.delete("/documents/{document_id}", response_model=DocumentDeleteResponse)
 def delete_document(document_id: str):
     meta_file = _find_meta_file(document_id)
     try:
@@ -102,7 +77,7 @@ def delete_document(document_id: str):
     if stored_as:
         (config.UPLOAD_DIR / Path(stored_as).name).unlink(missing_ok=True)
     meta_file.unlink()
-    return {"document_id": document_id, "status": "deleted"}
+    return DocumentDeleteResponse(document_id=document_id)
 
 
 @router.post("/documents/{document_id}/reindex")

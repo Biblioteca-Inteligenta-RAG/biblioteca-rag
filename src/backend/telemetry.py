@@ -11,7 +11,7 @@ from src.backend import config
 TRACKED = {
     ("POST", "/api/v1/documents/upload"): "upload",
     ("POST", "/api/v1/search"): "search",
-    ("POST", "/api/v1/ask"): "qa",
+    ("POST", "/api/v1/qa/ask"): "qa",
 }
 MAX_SAMPLES = 1000  # păstrăm doar ultimele 1000 de măsurători
 
@@ -32,6 +32,15 @@ _ingest_seconds = 0.0
 
 def _ram_mb():
     return _process.memory_info().rss / 1024 / 1024
+
+
+def resources() -> dict:
+    """RAM și CPU în acest moment, în forma cerută de TelemetryMetrics (contract)."""
+    return {
+        "ram_used_mb": round(_ram_mb(), 1),
+        "ram_percent": round(_process.memory_percent(), 1),
+        "cpu_percent": min(100.0, _process.cpu_percent(interval=None)),
+    }
 
 
 def record(method: str, path: str, ms: float):
