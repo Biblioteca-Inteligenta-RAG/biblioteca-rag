@@ -6,7 +6,7 @@ o apelezi aici în locul datelor de test. Rutele nu se schimbă.
 from pathlib import Path
 
 from src.core.api_schemas import QARequest, SearchHitDTO, SearchRequest
-from src.core.schemas import Citation, QAResponse, TelemetryMetrics
+from src.core.schemas import AccessContext, AccessLevel, Citation, QAResponse, TelemetryMetrics
 
 
 def search_chunks(request: SearchRequest) -> list[SearchHitDTO]:
@@ -40,6 +40,18 @@ def answer_question(request: QARequest) -> QAResponse:
         synthesis_mode=request.synthesis_mode,
         retrieval_mode=request.retrieval_mode,
         telemetry=TelemetryMetrics(total_ms=0.0),
+    )
+
+
+def resolve_access(token: str | None) -> AccessContext:
+    # TODO: TL (securitate): verifică tokenul și întoarce contextul real.
+    # Până atunci, orice cerere primește stratul PUBLIC (cum cere contractul).
+    return AccessContext(
+        actor_id="anonymous",
+        role="guest",
+        max_access_level=AccessLevel.PUBLIC,
+        can_upload=True,
+        can_delete=True,
     )
 
 

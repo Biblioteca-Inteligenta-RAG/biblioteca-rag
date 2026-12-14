@@ -34,7 +34,12 @@ async def upload(file: UploadFile = File(...)):
     if len(content) == 0:
         raise AppError(400, "CORRUPT_OR_EMPTY_FILE", "Fișierul este gol.")
     if len(content) > config.MAX_UPLOAD_BYTES:
-        raise AppError(413, "FILE_TOO_LARGE", "Fișierul depășește limita de 20 MB.")
+        raise AppError(
+            413,
+            "FILE_TOO_LARGE",
+            "Fișierul depășește limita de 25 MB.",
+            {"max_bytes": config.MAX_UPLOAD_BYTES},
+        )
 
     # Nume sigur: nu folosim niciodată numele trimis de utilizator pe disc
     document_id = "doc_" + uuid.uuid4().hex[:8]

@@ -44,6 +44,36 @@ def test_cors_permite_alta_origine():
     assert r.headers["access-control-allow-origin"] == "*"
 
 
+# ---------- /access/me ----------
+def test_access_me_fara_token():
+    r = client.get("/api/v1/access/me")
+    assert r.status_code == 200
+    corp = r.json()
+    assert corp["max_access_level"] == "PUBLIC"
+    assert corp["max_access_rank"] == 0
+    assert corp["can_upload"] is True
+    assert corp["can_delete"] is True
+
+
+def test_access_me_cu_token_ramane_public():
+    r = client.get("/api/v1/access/me", headers={"X-Access-Token": "orice"})
+    assert r.status_code == 200
+    assert r.json()["max_access_level"] == "PUBLIC"
+
+
+# ---------- /telemetry/summary ----------
+def test_telemetry_summary():
+    client.post("/api/v1/search", json={"query": "test"})
+    r = client.get("/api/v1/telemetry/summary")
+    assert r.status_code == 200
+    corp = r.json()
+    assert corp["recent_operations"] >= 1
+    assert corp["avg_retrieval_ms"] is not None
+    assert corp["p95_total_ms"] >= 0
+    assert corp["current_ram_used_mb"] > 0
+    assert 0 <= corp["current_cpu_percent"] <= 100
+
+
 # ---------- /search ----------
 def test_search_ok():
     r = client.post("/api/v1/search", json={"query": "ce este python?"})
@@ -206,6 +236,10 @@ def test_upload_ok():
     assert corp["telemetry"]["ram_used_mb"] > 0
 
 
+def test_limita_implicita_este_25_mb():
+    assert config.MAX_UPLOAD_BYTES == 25 * 1024 * 1024
+
+
 def test_upload_tip_nepermis():
     r = client.post("/api/v1/documents/upload", files={"file": ("poza.png", b"abc")})
     assert r.status_code == 415
@@ -223,6 +257,7 @@ def test_upload_prea_mare(monkeypatch):
     r = client.post("/api/v1/documents/upload", files={"file": ("mare.txt", b"x" * 100)})
     assert r.status_code == 413
     assert r.json()["error_code"] == "FILE_TOO_LARGE"
+    assert r.json()["details"]["max_bytes"] == 10
 
 
 # ---------- /documents ----------

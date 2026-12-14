@@ -43,6 +43,28 @@ def resources() -> dict:
     }
 
 
+def _average(samples):
+    values = list(samples)
+    return round(sum(values) / len(values), 1) if values else None
+
+
+def summary() -> dict:
+    """Cifrele pentru TelemetrySummaryDTO (GET /telemetry/summary).
+
+    Etapa de regăsire se măsoară cu `stage("search")`, iar sinteza cu `stage("synthesis")`
+    (când colegii o adaugă); până atunci media sintezei rămâne None.
+    """
+    toate = [ms for samples in _samples.values() for ms in samples]
+    return {
+        "recent_operations": len(toate),
+        "avg_retrieval_ms": _average(_stage_samples.get("search", [])),
+        "avg_synthesis_ms": _average(_stage_samples.get("synthesis", [])),
+        "p95_total_ms": _percentile(toate, 95) if toate else None,
+        "current_ram_used_mb": round(_ram_mb(), 1),
+        "current_cpu_percent": min(100.0, _process.cpu_percent(interval=None)),
+    }
+
+
 def health_numbers() -> dict:
     """Cifrele de sistem cerute de HealthResponseDTO (contract)."""
     return {
