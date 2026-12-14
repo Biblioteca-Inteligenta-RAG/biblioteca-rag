@@ -52,7 +52,7 @@ async def measure_time(request: Request, call_next):
     """Măsoară cât durează fiecare cerere (pentru /metrics)."""
     start = time.perf_counter()
     response = await call_next(request)
-    telemetry.record(request.url.path, (time.perf_counter() - start) * 1000)
+    telemetry.record(request.method, request.url.path, (time.perf_counter() - start) * 1000)
     return response
 
 

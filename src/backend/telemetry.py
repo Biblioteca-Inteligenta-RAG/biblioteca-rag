@@ -8,7 +8,11 @@ import psutil
 from src.backend import config
 
 # Rutele pe care le măsurăm și numele lor în /metrics
-TRACKED = {"/api/upload": "upload", "/api/search": "search", "/api/qa": "qa"}
+TRACKED = {
+    ("POST", "/api/documents"): "upload",
+    ("POST", "/api/search"): "search",
+    ("POST", "/api/qa"): "qa",
+}
 MAX_SAMPLES = 1000  # păstrăm doar ultimele 1000 de măsurători
 
 _started = time.time()
@@ -30,9 +34,9 @@ def _ram_mb():
     return _process.memory_info().rss / 1024 / 1024
 
 
-def record(path: str, ms: float):
+def record(method: str, path: str, ms: float):
     """Apelată din app.py după fiecare cerere."""
-    name = TRACKED.get(path)
+    name = TRACKED.get((method, path))
     if name is None:
         return
     _counts[name] += 1
