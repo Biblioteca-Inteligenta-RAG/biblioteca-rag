@@ -101,14 +101,50 @@ def test_upload_prea_mare(monkeypatch):
 def test_documents_lista_goala():
     r = client.get("/api/v1/documents")
     assert r.status_code == 200
-    assert r.json()["count"] == 0
+    assert r.json() == {"items": [], "total": 0, "limit": 50, "offset": 0}
 
 
 def test_documents_lista_dupa_upload():
     client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")})
     r = client.get("/api/v1/documents")
-    assert r.json()["count"] == 1
-    assert r.json()["documents"][0]["filename"] == "nota.txt"
+    assert r.json()["total"] == 1
+    doc = r.json()["items"][0]
+    assert doc["filename"] == "nota.txt"
+    # câmpurile din contractul DocumentPublicDTO
+    assert doc["title"] == "nota"
+    assert doc["file_format"] == "txt"
+    assert doc["file_size_bytes"] == 5
+    assert doc["chunk_count"] == 0
+    assert doc["status"] == "pending"
+    assert doc["access_level"] == "PUBLIC"
+    assert doc["tags"] == []
+    assert "imported_at" in doc
+    assert "stored_as" not in doc  # câmpurile interne nu ies din server
+
+
+def test_documents_paginare():
+    for nume in ("a.txt", "b.txt", "c.txt"):
+        client.post("/api/v1/documents/upload", files={"file": (nume, b"salut")})
+    r = client.get("/api/v1/documents?limit=2&offset=1")
+    corp = r.json()
+    assert corp["total"] == 3
+    assert corp["limit"] == 2
+    assert corp["offset"] == 1
+    assert len(corp["items"]) == 2
+
+
+def test_documents_filtru_dupa_format():
+    client.post("/api/v1/documents/upload", files={"file": ("a.txt", b"salut")})
+    client.post("/api/v1/documents/upload", files={"file": ("b.md", b"# salut")})
+    r = client.get("/api/v1/documents?file_format=md")
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["filename"] == "b.md"
+
+
+def test_documents_limita_invalida():
+    r = client.get("/api/v1/documents?limit=0")
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
 
 
 def test_documents_stergere():
@@ -117,7 +153,7 @@ def test_documents_stergere():
     ).json()["document_id"]
     r = client.delete(f"/api/v1/documents/{document_id}")
     assert r.status_code == 200
-    assert client.get("/api/v1/documents").json()["count"] == 0
+    assert client.get("/api/v1/documents").json()["total"] == 0
 
 
 def test_documents_stergere_inexistent():
@@ -185,7 +221,7 @@ def test_upload_cu_modul_ing_devine_indexed(monkeypatch):
     corp = client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}).json()
     assert corp["status"] == "indexed"
     assert corp["pages"] == 3
-    assert client.get("/api/v1/documents").json()["documents"][0]["chunks"] == 7
+    assert client.get("/api/v1/documents").json()["items"][0]["chunk_count"] == 7
 
 
 def test_upload_procesare_esuata_nu_blocheaza_serverul(monkeypatch):
@@ -207,7 +243,7 @@ def test_documents_fisa_stricata_nu_blocheaza_lista():
     (config.UPLOAD_DIR / "doc_aaaaaaaa.json").write_text("{nu e json", encoding="utf-8")
     r = client.get("/api/v1/documents")
     assert r.status_code == 200
-    assert r.json()["count"] == 1
+    assert r.json()["total"] == 1
 
 
 # ---------- telemetrie completă ----------
