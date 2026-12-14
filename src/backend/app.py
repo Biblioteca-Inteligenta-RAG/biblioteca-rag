@@ -28,6 +28,8 @@ app.add_middleware(
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
+
 
 @app.get("/docs", include_in_schema=False)
 def swagger_docs():
@@ -68,6 +70,10 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
         status_code=422,
         content=error_body("invalid_parameter", "Datele trimise au un format greșit."),
     )
+
+# Interfața web (src/frontend/) servită la /
+# Trebuie montată ULTIMA, altfel ar acoperi rutele API.
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 if __name__ == "__main__":
     import uvicorn
