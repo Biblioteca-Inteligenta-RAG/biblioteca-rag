@@ -6,12 +6,18 @@ from pathlib import Path
 
 from fastapi import APIRouter, Query
 
-from src.backend import config
+from src.backend import config, services, telemetry
 from src.backend.errors import AppError
 from src.backend.mappers import to_public
 from src.backend.storage import write_text_atomic
-from src.core.api_schemas import DocumentDeleteResponse, DocumentListResponse
-from src.core.schemas import DocumentFormat, IndexingStatus
+from src.core.api_schemas import (
+    DocumentDeleteResponse,
+    DocumentListResponse,
+    DocumentPublicDTO,
+    DocumentReindexRequest,
+    DocumentUploadResponse,
+)
+from src.core.schemas import DocumentFormat, IndexingStatus, TelemetryMetrics
 
 router = APIRouter()
 
@@ -80,18 +86,61 @@ def delete_document(document_id: str):
     return DocumentDeleteResponse(document_id=document_id)
 
 
-@router.post("/documents/{document_id}/reindex")
-def reindex_document(document_id: str):
+@router.get("/documents/{document_id}", response_model=DocumentPublicDTO)
+def get_document(document_id: str):
+    meta_file = _find_meta_file(document_id)
+    try:
+        metadata = json.loads(meta_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        metadata = None
+    document = to_public(metadata) if isinstance(metadata, dict) else None
+    if document is None:
+        raise AppError(500, "INTERNAL_ERROR", "Fișa documentului este stricată.")
+    return document
+
+
+@router.post("/documents/{document_id}/reindex", response_model=DocumentUploadResponse)
+def reindex_document(document_id: str, body: DocumentReindexRequest | None = None):
     start = time.perf_counter()
     meta_file = _find_meta_file(document_id)
-    metadata = json.loads(meta_file.read_text(encoding="utf-8"))
+    try:
+        metadata = json.loads(meta_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise AppError(500, "INTERNAL_ERROR", "Fișa documentului este stricată.")
 
-    # TODO: aici se va apela modulul colegilor (ING/RET) care reindexează documentul
+    # Dacă nu trimite corp, folosim valorile implicite din contract
+    settings = body or DocumentReindexRequest()
+
+    # Reindexarea o fac colegii (ING/RET); aici doar o apelăm, ca la upload.
+    ingest_start = time.perf_counter()
+    stored_as = metadata.get("stored_as")
+    if stored_as:
+        try:
+            info = services.ingest_document(config.UPLOAD_DIR / Path(stored_as).name)
+        except Exception:
+            raise AppError(
+                400,
+                "CORRUPT_OR_EMPTY_FILE",
+                "Documentul nu a putut fi procesat (fișier corupt sau ilizibil).",
+            )
+        if info:
+            metadata.update(info)
+            metadata["status"] = "indexed"
+    ingestion_ms = (time.perf_counter() - ingest_start) * 1000
+
+    metadata["chunk_size"] = settings.chunk_size
+    metadata["chunk_overlap"] = settings.chunk_overlap
     metadata["reindexed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     write_text_atomic(meta_file, json.dumps(metadata, ensure_ascii=False))
 
-    return {
-        "document_id": document_id,
-        "status": "reindexed",
-        "took_ms": round((time.perf_counter() - start) * 1000, 1),
-    }
+    document = to_public(metadata)
+    if document is None:
+        raise AppError(500, "INTERNAL_ERROR", "Fișa documentului este stricată.")
+    return DocumentUploadResponse(
+        document=document,
+        telemetry=TelemetryMetrics(
+            ingestion_ms=round(ingestion_ms, 1),
+            total_ms=round((time.perf_counter() - start) * 1000, 1),
+            **telemetry.resources(),
+        ),
+    )

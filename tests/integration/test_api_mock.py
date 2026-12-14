@@ -184,7 +184,60 @@ def test_documents_reindexare():
     ).json()["document"]["document_id"]
     r = client.post(f"/api/v1/documents/{document_id}/reindex")
     assert r.status_code == 200
-    assert r.json()["status"] == "reindexed"
+    corp = r.json()
+    assert corp["document"]["document_id"] == document_id
+    assert corp["telemetry"]["total_ms"] >= 0
+
+
+def test_documents_reindexare_cu_parametri(monkeypatch):
+    from src.backend import services
+
+    document_id = client.post(
+        "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
+    ).json()["document"]["document_id"]
+    monkeypatch.setattr(services, "ingest_document", lambda path: {"pages": 2, "chunks": 9})
+    r = client.post(
+        f"/api/v1/documents/{document_id}/reindex",
+        json={"chunk_size": 256, "chunk_overlap": 32},
+    )
+    assert r.status_code == 200
+    assert r.json()["document"]["chunk_count"] == 9
+    assert r.json()["document"]["status"] == "indexed"
+
+
+def test_documents_reindexare_overlap_prea_mare():
+    document_id = client.post(
+        "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
+    ).json()["document"]["document_id"]
+    r = client.post(
+        f"/api/v1/documents/{document_id}/reindex",
+        json={"chunk_size": 100, "chunk_overlap": 200},
+    )
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
+
+
+def test_documents_detaliu():
+    document_id = client.post(
+        "/api/v1/documents/upload", files={"file": ("raport.pdf", b"%PDF-1.4 test")}
+    ).json()["document"]["document_id"]
+    r = client.get(f"/api/v1/documents/{document_id}")
+    assert r.status_code == 200
+    corp = r.json()
+    assert corp["document_id"] == document_id
+    assert corp["filename"] == "raport.pdf"
+    assert corp["file_format"] == "pdf"
+
+
+def test_documents_detaliu_inexistent():
+    r = client.get("/api/v1/documents/doc_00000000")
+    assert r.status_code == 404
+    assert r.json()["error_code"] == "DOCUMENT_NOT_FOUND"
+
+
+def test_documents_detaliu_id_invalid():
+    r = client.get("/api/v1/documents/..%2Fsecret")
+    assert r.status_code in (404, 405)
 
 
 def test_documents_reindexare_inexistent():
