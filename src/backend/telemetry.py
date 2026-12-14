@@ -43,6 +43,17 @@ def resources() -> dict:
     }
 
 
+def health_numbers() -> dict:
+    """Cifrele de sistem cerute de HealthResponseDTO (contract)."""
+    return {
+        "ram_used_mb": round(_ram_mb(), 1),
+        "ram_total_mb": round(psutil.virtual_memory().total / 1024 / 1024, 1),
+        "cpu_percent": min(100.0, _process.cpu_percent(interval=None)),
+        "uptime_seconds": round(time.time() - _started, 1),
+        "index_size_bytes": _dir_size(config.INDEX_DIR),
+    }
+
+
 def record(method: str, path: str, ms: float):
     """Apelată din app.py după fiecare cerere."""
     name = TRACKED.get((method, path))

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query
 from src.backend import config, services, telemetry
 from src.backend.errors import AppError
 from src.backend.mappers import to_public
-from src.backend.storage import write_text_atomic
+from src.backend.storage import read_all_documents, write_text_atomic
 from src.core.api_schemas import (
     DocumentDeleteResponse,
     DocumentListResponse,
@@ -20,19 +20,6 @@ from src.core.api_schemas import (
 from src.core.schemas import DocumentFormat, IndexingStatus, TelemetryMetrics
 
 router = APIRouter()
-
-
-def _read_all():
-    documents = []
-    if config.UPLOAD_DIR.exists():
-        for meta_file in config.UPLOAD_DIR.glob("doc_*.json"):
-            try:
-                data = json.loads(meta_file.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue  # o fișă stricată nu trebuie să blocheze lista
-            if isinstance(data, dict) and "document_id" in data:
-                documents.append(data)
-    return sorted(documents, key=lambda d: d.get("uploaded_at", ""))
 
 
 def _find_meta_file(document_id: str):
@@ -53,7 +40,7 @@ def list_documents(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
-    documents = [d for d in map(to_public, _read_all()) if d is not None]
+    documents = [d for d in map(to_public, read_all_documents()) if d is not None]
 
     # Filtre opționale din contract
     if status:

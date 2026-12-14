@@ -18,7 +18,24 @@ client = TestClient(app)
 def test_health():
     r = client.get("/api/v1/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    corp = r.json()
+    assert corp["status"] == "ok"
+    assert corp["offline_mode"] is True
+    assert corp["document_count"] == 0
+    assert corp["ram_used_mb"] > 0
+    assert corp["ram_total_mb"] >= corp["ram_used_mb"]
+    assert "PUBLIC" in corp["available_access_levels"]
+
+
+def test_health_numara_documentele(monkeypatch):
+    from src.backend import services
+
+    monkeypatch.setattr(services, "ingest_document", lambda path: {"pages": 1, "chunks": 4})
+    client.post("/api/v1/documents/upload", files={"file": ("a.txt", b"salut")})
+    client.post("/api/v1/documents/upload", files={"file": ("b.txt", b"salut")})
+    corp = client.get("/api/v1/health").json()
+    assert corp["document_count"] == 2
+    assert corp["chunk_count"] == 8
 
     # ---------- CORS ----------
 def test_cors_permite_alta_origine():
@@ -110,7 +127,58 @@ def test_qa_ok():
     assert r.status_code == 200
     corp = r.json()
     assert corp["answered"] is True
+    assert corp["question"] == "Ce este fotosinteza?"
     assert len(corp["citations"]) > 0
+    assert corp["citations"][0]["citation_label"]
+    assert corp["synthesis_mode"] == "extractive"
+    assert corp["retrieval_mode"] == "hybrid"
+    assert corp["telemetry"]["total_ms"] >= 0
+
+
+def test_qa_cu_toti_parametrii():
+    r = client.post(
+        "/api/v1/qa/ask",
+        json={
+            "question": "Ce este fotosinteza?",
+            "top_k": 3,
+            "retrieval_mode": "semantic",
+            "synthesis_mode": "generative",
+            "relevance_threshold": 0.5,
+            "collection": "biologie",
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["retrieval_mode"] == "semantic"
+    assert r.json()["synthesis_mode"] == "generative"
+
+
+def test_qa_prag_invalid():
+    r = client.post("/api/v1/qa/ask", json={"question": "test", "relevance_threshold": 1.5})
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
+
+
+def test_qa_refuz_fara_surse(monkeypatch):
+    from src.backend import services
+    from src.core.schemas import QAResponse, TelemetryMetrics
+
+    monkeypatch.setattr(
+        services,
+        "answer_question",
+        lambda request: QAResponse(
+            question=request.question,
+            answer="Nu am găsit informația în documente.",
+            answered=False,
+            refusal_reason="NO_RELEVANT_CONTEXT",
+            telemetry=TelemetryMetrics(total_ms=1.0),
+        ),
+    )
+    r = client.post("/api/v1/qa/ask", json={"question": "Cine a câștigat Cupa?"})
+    assert r.status_code == 200
+    corp = r.json()
+    assert corp["answered"] is False
+    assert corp["refusal_reason"] == "NO_RELEVANT_CONTEXT"
+    assert corp["citations"] == []
 
 
 def test_qa_intrebare_goala():

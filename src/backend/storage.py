@@ -1,6 +1,9 @@
+import json
 import os
 import tempfile
 from pathlib import Path
+
+from src.backend import config
 
 
 def write_bytes_atomic(path: Path, data: bytes) -> None:
@@ -20,3 +23,17 @@ def write_bytes_atomic(path: Path, data: bytes) -> None:
 
 def write_text_atomic(path: Path, text: str) -> None:
     write_bytes_atomic(path, text.encode("utf-8"))
+
+
+def read_all_documents() -> list[dict]:
+    """Citește toate fișele de documente (doc_*.json), sortate după data încărcării."""
+    documents = []
+    if config.UPLOAD_DIR.exists():
+        for meta_file in config.UPLOAD_DIR.glob("doc_*.json"):
+            try:
+                data = json.loads(meta_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue  # o fișă stricată nu trebuie să blocheze lista
+            if isinstance(data, dict) and "document_id" in data:
+                documents.append(data)
+    return sorted(documents, key=lambda d: d.get("uploaded_at", ""))

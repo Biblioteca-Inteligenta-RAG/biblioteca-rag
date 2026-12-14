@@ -1,26 +1,23 @@
 import time
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
 from src.backend import services, telemetry
-from src.backend.errors import AppError
+from src.core.api_schemas import QARequest, QAResponseDTO
 
 router = APIRouter()
 
 
-class AskRequest(BaseModel):
-    question: str
-    top_k: int = 5
-
-@router.post("/qa/ask")
-def ask(body: AskRequest):
-    if not body.question.strip():
-                raise AppError(422, "VALIDATION_ERROR", "Întrebarea nu poate fi goală.")
-
+@router.post("/qa/ask", response_model=QAResponseDTO)
+def ask(body: QARequest):
+    # Validarea (întrebare goală, top_k între 1 și 20, moduri valide) o face deja QARequest.
     start = time.perf_counter()
     with telemetry.stage("answer"):
-        rezultat = services.answer_question(body.question, body.top_k)
-    took_ms = round((time.perf_counter() - start) * 1000, 1)
+        raspuns = services.answer_question(body)
+    total_ms = round((time.perf_counter() - start) * 1000, 1)
 
-    return {**rezultat, "took_ms": took_ms}
+    # Colegii completează retrieval_ms/synthesis_ms; noi adăugăm timpul total și RAM/CPU.
+    raspuns.telemetry = raspuns.telemetry.model_copy(
+        update={"total_ms": total_ms, **telemetry.resources()}
+    )
+    return QAResponseDTO.from_qa_response(raspuns)
