@@ -34,6 +34,62 @@ def test_search_ok():
     corp = r.json()
     assert corp["query"] == "ce este python?"
     assert corp["results"] == []
+    assert corp["mode"] == "hybrid"  # valoarea implicită din contract
+    assert corp["telemetry"]["retrieval_ms"] >= 0
+    assert corp["telemetry"]["total_ms"] >= 0
+
+
+def test_search_cu_toti_parametrii():
+    r = client.post(
+        "/api/v1/search",
+        json={
+            "query": "fotosinteza",
+            "top_k": 3,
+            "mode": "lexical",
+            "document_ids": ["doc_00000000"],
+            "collection": "biologie",
+            "tags": ["clasa-9"],
+            "min_score": 0.2,
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["mode"] == "lexical"
+
+
+def test_search_top_k_prea_mare():
+    r = client.post("/api/v1/search", json={"query": "test", "top_k": 21})
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
+
+
+def test_search_mode_necunoscut():
+    r = client.post("/api/v1/search", json={"query": "test", "mode": "magic"})
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
+
+
+def test_search_intoarce_rezultatele_din_servicii(monkeypatch):
+    from src.backend import services
+    from src.core.api_schemas import SearchHitDTO
+
+    hit = SearchHitDTO(
+        rank=1,
+        chunk_id="chunk_1",
+        document_id="doc_00000000",
+        filename="curs.pdf",
+        page_number=4,
+        text="Fotosinteza are loc în cloroplaste.",
+        score=0.9,
+        citation_label="curs.pdf, p. 4",
+        access_level="PUBLIC",
+    )
+    monkeypatch.setattr(services, "search_chunks", lambda request: [hit])
+    r = client.post("/api/v1/search", json={"query": "fotosinteza"})
+    assert r.status_code == 200
+    rezultat = r.json()["results"][0]
+    assert rezultat["rank"] == 1
+    assert rezultat["filename"] == "curs.pdf"
+    assert rezultat["citation_label"] == "curs.pdf, p. 4"
 
 
 def test_search_query_gol():

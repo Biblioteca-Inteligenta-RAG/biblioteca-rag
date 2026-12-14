@@ -5,8 +5,13 @@ o apelezi aici în locul datelor de test. Rutele nu se schimbă.
 """
 from pathlib import Path
 
-def search_chunks(query: str, top_k: int) -> list:
-    # TODO: RET-1 (căutare pe cuvinte) și RET-2 (căutare semantică)
+from src.core.api_schemas import SearchHitDTO, SearchRequest
+
+
+def search_chunks(request: SearchRequest) -> list[SearchHitDTO]:
+    # TODO: RET-1 (căutare pe cuvinte) și RET-2 (căutare semantică).
+    # `request` are: query, top_k, mode, document_ids, collection, tags, min_score.
+    # Funcția întoarce o listă de SearchHitDTO, ordonată după relevanță (rank 1, 2, ...).
     return []
 
 

@@ -1,27 +1,29 @@
 import time
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
 from src.backend import services, telemetry
-from src.backend.errors import AppError
+from src.core.api_schemas import SearchRequest, SearchResponseDTO
+from src.core.schemas import TelemetryMetrics
 
 router = APIRouter()
 
 
-class SearchRequest(BaseModel):
-    query: str
-    top_k: int = 5
-
-
-@router.post("/search")
+@router.post("/search", response_model=SearchResponseDTO)
 def search(body: SearchRequest):
-    if not body.query.strip():
-               raise AppError(422, "VALIDATION_ERROR", "Interogarea nu poate fi goală.")
-
+    # Validarea (interogare goală, top_k între 1 și 20, mode valid) o face deja SearchRequest.
     start = time.perf_counter()
     with telemetry.stage("search"):
-        results = services.search_chunks(body.query, body.top_k)
-    took_ms = round((time.perf_counter() - start) * 1000, 1)
+        results = services.search_chunks(body)
+    retrieval_ms = (time.perf_counter() - start) * 1000
 
-    return {"query": body.query, "results": results, "took_ms": took_ms}
+    return SearchResponseDTO(
+        query=body.query,
+        mode=body.mode,
+        results=results,
+        telemetry=TelemetryMetrics(
+            retrieval_ms=round(retrieval_ms, 1),
+            total_ms=round(retrieval_ms, 1),
+            **telemetry.resources(),
+        ),
+    )
