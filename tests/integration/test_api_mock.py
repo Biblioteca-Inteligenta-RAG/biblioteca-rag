@@ -50,7 +50,7 @@ def test_search_lipsa_query():
 
 # ---------- /qa ----------
 def test_qa_ok():
-    r = client.post("/api/v1/ask", json={"question": "Ce este fotosinteza?"})
+    r = client.post("/api/v1/qa/ask", json={"question": "Ce este fotosinteza?"})
     assert r.status_code == 200
     corp = r.json()
     assert corp["answered"] is True
@@ -58,20 +58,20 @@ def test_qa_ok():
 
 
 def test_qa_intrebare_goala():
-    r = client.post("/api/v1/ask", json={"question": "   "})
+    r = client.post("/api/v1/qa/ask", json={"question": "   "})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "empty_question"
 
 
 def test_qa_lipsa_intrebare():
-    r = client.post("/api/v1/ask", json={})
+    r = client.post("/api/v1/qa/ask", json={})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "invalid_parameter"
 
 
 # ---------- /upload ----------
 def test_upload_ok():
-    r = client.post("/api/v1/documents", files={"file": ("notite.txt", b"Salut")})
+    r = client.post("/api/v1/documents/upload", files={"file": ("notite.txt", b"Salut")})
     assert r.status_code == 201
     corp = r.json()
     assert corp["filename"] == "notite.txt"
@@ -79,20 +79,20 @@ def test_upload_ok():
 
 
 def test_upload_tip_nepermis():
-    r = client.post("/api/v1/documents", files={"file": ("poza.png", b"abc")})
+    r = client.post("/api/v1/documents/upload", files={"file": ("poza.png", b"abc")})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "invalid_file_type"
 
 
 def test_upload_fisier_gol():
-    r = client.post("/api/v1/documents", files={"file": ("gol.txt", b"")})
+    r = client.post("/api/v1/documents/upload", files={"file": ("gol.txt", b"")})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "empty_file"
 
 
 def test_upload_prea_mare(monkeypatch):
     monkeypatch.setattr(config, "MAX_UPLOAD_BYTES", 10)
-    r = client.post("/api/v1/documents", files={"file": ("mare.txt", b"x" * 100)})
+    r = client.post("/api/v1/documents/upload", files={"file": ("mare.txt", b"x" * 100)})
     assert r.status_code == 413
     assert r.json()["error"]["code"] == "file_too_large"
 
@@ -105,7 +105,7 @@ def test_documents_lista_goala():
 
 
 def test_documents_lista_dupa_upload():
-    client.post("/api/v1/documents", files={"file": ("nota.txt", b"salut")})
+    client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")})
     r = client.get("/api/v1/documents")
     assert r.json()["count"] == 1
     assert r.json()["documents"][0]["filename"] == "nota.txt"
@@ -113,7 +113,7 @@ def test_documents_lista_dupa_upload():
 
 def test_documents_stergere():
     document_id = client.post(
-        "/api/v1/documents", files={"file": ("nota.txt", b"salut")}
+        "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
     ).json()["document_id"]
     r = client.delete(f"/api/v1/documents/{document_id}")
     assert r.status_code == 200
@@ -139,7 +139,7 @@ def test_metrics():
 # ---------- reindexare ----------
 def test_documents_reindexare():
     document_id = client.post(
-        "/api/v1/documents", files={"file": ("nota.txt", b"salut")}
+        "/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}
     ).json()["document_id"]
     r = client.post(f"/api/v1/documents/{document_id}/reindex")
     assert r.status_code == 200
@@ -171,7 +171,7 @@ def test_docs_fara_internet():
 
 # ---------- stare documente și robustețe ----------
 def test_upload_format_si_status():
-    r = client.post("/api/v1/documents", files={"file": ("nota.md", b"# Salut")})
+    r = client.post("/api/v1/documents/upload", files={"file": ("nota.md", b"# Salut")})
     corp = r.json()
     assert corp["format"] == "md"
     assert corp["status"] == "received"
@@ -182,7 +182,7 @@ def test_upload_cu_modul_ing_devine_indexed(monkeypatch):
     from src.backend import services
 
     monkeypatch.setattr(services, "ingest_document", lambda path: {"pages": 3, "chunks": 7})
-    corp = client.post("/api/v1/documents", files={"file": ("nota.txt", b"salut")}).json()
+    corp = client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")}).json()
     assert corp["status"] == "indexed"
     assert corp["pages"] == 3
     assert client.get("/api/v1/documents").json()["documents"][0]["chunks"] == 7
@@ -195,7 +195,7 @@ def test_upload_procesare_esuata_nu_blocheaza_serverul(monkeypatch):
         raise ValueError("PDF corupt")
 
     monkeypatch.setattr(services, "ingest_document", strica)
-    r = client.post("/api/v1/documents", files={"file": ("rau.txt", b"salut")})
+    r = client.post("/api/v1/documents/upload", files={"file": ("rau.txt", b"salut")})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "processing_failed"
     assert not list(config.UPLOAD_DIR.glob("doc_*"))
@@ -203,7 +203,7 @@ def test_upload_procesare_esuata_nu_blocheaza_serverul(monkeypatch):
 
 
 def test_documents_fisa_stricata_nu_blocheaza_lista():
-    client.post("/api/v1/documents", files={"file": ("nota.txt", b"salut")})
+    client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")})
     (config.UPLOAD_DIR / "doc_aaaaaaaa.json").write_text("{nu e json", encoding="utf-8")
     r = client.get("/api/v1/documents")
     assert r.status_code == 200
@@ -212,7 +212,7 @@ def test_documents_fisa_stricata_nu_blocheaza_lista():
 
 # ---------- telemetrie completă ----------
 def test_metrics_complete():
-    client.post("/api/v1/documents", files={"file": ("nota.txt", b"salut")})
+    client.post("/api/v1/documents/upload", files={"file": ("nota.txt", b"salut")})
     client.post("/api/v1/search", json={"query": "test"})
     date = client.get("/api/v1/metrics").json()
     for cheie in [

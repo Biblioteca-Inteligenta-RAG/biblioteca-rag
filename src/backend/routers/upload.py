@@ -13,8 +13,7 @@ from src.backend.storage import write_bytes_atomic, write_text_atomic
 
 router = APIRouter()
 
-
-@router.post("/documents", status_code=201)
+@router.post("/documents/upload", status_code=201)
 async def upload(file: UploadFile = File(...)):
     start = time.perf_counter()
 

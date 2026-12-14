@@ -9,7 +9,7 @@ from src.backend import config
 
 # Rutele pe care le măsurăm și numele lor în /metrics
 TRACKED = {
-    ("POST", "/api/v1/documents"): "upload",
+    ("POST", "/api/v1/documents/upload"): "upload",
     ("POST", "/api/v1/search"): "search",
     ("POST", "/api/v1/ask"): "qa",
 }
