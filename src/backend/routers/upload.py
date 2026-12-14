@@ -19,14 +19,19 @@ async def upload(file: UploadFile = File(...)):
 
     extension = Path(file.filename or "").suffix.lower()
     if extension not in config.ALLOWED_EXTENSIONS:
-        raise AppError(400, "invalid_file_type", "Sunt permise doar fișiere .pdf, .txt și .md.")
+               raise AppError(
+            415,
+            "INVALID_FILE_FORMAT",
+            "Sunt permise doar fișiere .pdf, .txt și .md.",
+            {"allowed_formats": ["pdf", "txt", "md"]},
+        )
 
     # Citim cel mult limita + 1 byte, ca să nu încărcăm în memorie un fișier uriaș
     content = await file.read(config.MAX_UPLOAD_BYTES + 1)
     if len(content) == 0:
-        raise AppError(400, "empty_file", "Fișierul este gol.")
+                raise AppError(400, "CORRUPT_OR_EMPTY_FILE", "Fișierul este gol.")
     if len(content) > config.MAX_UPLOAD_BYTES:
-        raise AppError(413, "file_too_large", "Fișierul depășește limita de 20 MB.")
+            raise AppError(413, "FILE_TOO_LARGE", "Fișierul depășește limita de 20 MB.")
 
     # Nume sigur: nu folosim niciodată numele trimis de utilizator pe disc
     document_id = "doc_" + uuid.uuid4().hex[:8]
@@ -52,7 +57,9 @@ async def upload(file: UploadFile = File(...)):
     except Exception:
         document_path.unlink(missing_ok=True)
         raise AppError(
-            422, "processing_failed", "Documentul nu a putut fi procesat (fișier corupt sau ilizibil)."
+            400,
+            "CORRUPT_OR_EMPTY_FILE",
+            "Documentul nu a putut fi procesat (fișier corupt sau ilizibil).",
         )
 
     if info:

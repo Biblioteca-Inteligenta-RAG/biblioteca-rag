@@ -31,7 +31,7 @@ def _find_meta_file(document_id: str):
     # Acceptăm doar forma exactă doc_ + 8 caractere, ca nimeni să nu poată accesa alte fișiere
     meta_file = config.UPLOAD_DIR / f"{document_id}.json"
     if not re.fullmatch(r"doc_[0-9a-f]{8}", document_id) or not meta_file.exists():
-        raise AppError(404, "document_not_found", "Documentul nu există.")
+                      raise AppError(404, "DOCUMENT_NOT_FOUND", "Documentul nu există.")
     return meta_file
 
 

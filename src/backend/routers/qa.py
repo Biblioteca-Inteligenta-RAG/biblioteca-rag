@@ -16,7 +16,7 @@ class AskRequest(BaseModel):
 @router.post("/qa/ask")
 def ask(body: AskRequest):
     if not body.question.strip():
-        raise AppError(400, "empty_question", "Întrebarea nu poate fi goală.")
+                raise AppError(422, "VALIDATION_ERROR", "Întrebarea nu poate fi goală.")
 
     start = time.perf_counter()
     with telemetry.stage("answer"):

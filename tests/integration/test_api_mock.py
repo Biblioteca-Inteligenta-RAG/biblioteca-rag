@@ -38,14 +38,14 @@ def test_search_ok():
 
 def test_search_query_gol():
     r = client.post("/api/v1/search", json={"query": "   "})
-    assert r.status_code == 400
-    assert r.json()["error"]["code"] == "empty_query"
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
 
 
 def test_search_lipsa_query():
     r = client.post("/api/v1/search", json={})
     assert r.status_code == 422
-    assert r.json()["error"]["code"] == "invalid_parameter"
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
 
 
 # ---------- /qa ----------
@@ -59,14 +59,14 @@ def test_qa_ok():
 
 def test_qa_intrebare_goala():
     r = client.post("/api/v1/qa/ask", json={"question": "   "})
-    assert r.status_code == 400
-    assert r.json()["error"]["code"] == "empty_question"
+    assert r.status_code == 422
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
 
 
 def test_qa_lipsa_intrebare():
     r = client.post("/api/v1/qa/ask", json={})
     assert r.status_code == 422
-    assert r.json()["error"]["code"] == "invalid_parameter"
+    assert r.json()["error_code"] == "VALIDATION_ERROR"
 
 
 # ---------- /upload ----------
@@ -80,21 +80,21 @@ def test_upload_ok():
 
 def test_upload_tip_nepermis():
     r = client.post("/api/v1/documents/upload", files={"file": ("poza.png", b"abc")})
-    assert r.status_code == 400
-    assert r.json()["error"]["code"] == "invalid_file_type"
+    assert r.status_code == 415
+    assert r.json()["error_code"] == "INVALID_FILE_FORMAT"
 
 
 def test_upload_fisier_gol():
     r = client.post("/api/v1/documents/upload", files={"file": ("gol.txt", b"")})
     assert r.status_code == 400
-    assert r.json()["error"]["code"] == "empty_file"
+    assert r.json()["error_code"] == "CORRUPT_OR_EMPTY_FILE"
 
 
 def test_upload_prea_mare(monkeypatch):
     monkeypatch.setattr(config, "MAX_UPLOAD_BYTES", 10)
     r = client.post("/api/v1/documents/upload", files={"file": ("mare.txt", b"x" * 100)})
     assert r.status_code == 413
-    assert r.json()["error"]["code"] == "file_too_large"
+    assert r.json()["error_code"] == "FILE_TOO_LARGE"
 
 
 # ---------- /documents ----------
@@ -123,7 +123,7 @@ def test_documents_stergere():
 def test_documents_stergere_inexistent():
     r = client.delete("/api/v1/documents/doc_00000000")
     assert r.status_code == 404
-    assert r.json()["error"]["code"] == "document_not_found"
+    assert r.json()["error_code"] == "DOCUMENT_NOT_FOUND"
 
 
 # ---------- /metrics ----------
@@ -149,7 +149,7 @@ def test_documents_reindexare():
 def test_documents_reindexare_inexistent():
     r = client.post("/api/v1/documents/doc_00000000/reindex")
     assert r.status_code == 404
-    assert r.json()["error"]["code"] == "document_not_found"
+    assert r.json()["error_code"] == "DOCUMENT_NOT_FOUND"
 
 
 def test_metrics_percentile():
@@ -196,8 +196,8 @@ def test_upload_procesare_esuata_nu_blocheaza_serverul(monkeypatch):
 
     monkeypatch.setattr(services, "ingest_document", strica)
     r = client.post("/api/v1/documents/upload", files={"file": ("rau.txt", b"salut")})
-    assert r.status_code == 422
-    assert r.json()["error"]["code"] == "processing_failed"
+    assert r.status_code == 400
+    assert r.json()["error_code"] == "CORRUPT_OR_EMPTY_FILE"
     assert not list(config.UPLOAD_DIR.glob("doc_*"))
     assert client.get("/api/v1/health").status_code == 200
 

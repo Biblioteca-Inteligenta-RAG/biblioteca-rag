@@ -60,7 +60,8 @@ async def measure_time(request: Request, call_next):
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError):
     return JSONResponse(
-        status_code=exc.status_code, content=error_body(exc.code, exc.message)
+              status_code=exc.status_code,
+        content=error_body(exc.code, exc.message, exc.details),
     )
 
 
@@ -68,7 +69,7 @@ async def handle_app_error(request: Request, exc: AppError):
 async def handle_validation_error(request: Request, exc: RequestValidationError):
     return JSONResponse(
         status_code=422,
-        content=error_body("invalid_parameter", "Datele trimise au un format greșit."),
+                content=error_body("VALIDATION_ERROR", "Datele trimise au un format greșit."),
     )
 
 # Interfața web (src/frontend/) servită la /

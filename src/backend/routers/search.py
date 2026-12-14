@@ -17,7 +17,7 @@ class SearchRequest(BaseModel):
 @router.post("/search")
 def search(body: SearchRequest):
     if not body.query.strip():
-        raise AppError(400, "empty_query", "Interogarea nu poate fi goală.")
+               raise AppError(422, "VALIDATION_ERROR", "Interogarea nu poate fi goală.")
 
     start = time.perf_counter()
     with telemetry.stage("search"):
