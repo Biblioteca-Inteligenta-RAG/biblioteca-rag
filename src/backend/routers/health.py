@@ -14,6 +14,8 @@ def health():
         status="ok",
         offline_mode=True,
         document_count=len(documents),
-        chunk_count=sum(d.get("chunks", 0) for d in documents if isinstance(d.get("chunks", 0), int)),
+        chunk_count=sum(
+            d.get("chunks", 0) for d in documents if isinstance(d.get("chunks", 0), int)
+        ),
         **telemetry.health_numbers(),
     )

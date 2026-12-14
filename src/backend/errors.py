@@ -2,6 +2,7 @@ import uuid
 
 from src.core.api_schemas import APIErrorResponse
 
+
 class AppError(Exception):
     """Eroarea noastră: cod HTTP, cod scurt, mesaj și detalii opționale."""
 

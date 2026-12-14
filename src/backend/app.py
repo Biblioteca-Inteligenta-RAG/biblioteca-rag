@@ -1,16 +1,17 @@
 import time
 from pathlib import Path
 
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from src.backend import telemetry
 from src.backend.errors import AppError, error_body
 from src.backend.routes import router
+
 app = FastAPI(
     title="Bibliotecă Inteligentă Offline – API",
     version="0.1.0",
@@ -42,6 +43,7 @@ def swagger_docs():
         swagger_favicon_url="data:,",
     )
 
+
 # Legăm rutele din fișierele lor la server
 app.include_router(router, prefix="/api/v1")
 
@@ -60,7 +62,7 @@ async def measure_time(request: Request, call_next):
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError):
     return JSONResponse(
-              status_code=exc.status_code,
+        status_code=exc.status_code,
         content=error_body(exc.code, exc.message, exc.details),
     )
 
@@ -69,7 +71,7 @@ async def handle_app_error(request: Request, exc: AppError):
 async def handle_validation_error(request: Request, exc: RequestValidationError):
     return JSONResponse(
         status_code=422,
-                content=error_body("VALIDATION_ERROR", "Datele trimise au un format greșit."),
+        content=error_body("VALIDATION_ERROR", "Datele trimise au un format greșit."),
     )
 
 # Interfața web (src/frontend/) servită la /

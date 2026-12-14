@@ -16,6 +16,7 @@ from src.core.schemas import TelemetryMetrics
 
 router = APIRouter()
 
+
 @router.post("/documents/upload", status_code=201, response_model=DocumentUploadResponse)
 async def upload(file: UploadFile = File(...)):
     start = time.perf_counter()
