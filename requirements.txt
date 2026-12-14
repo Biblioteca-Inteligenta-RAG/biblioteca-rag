@@ -1,6 +1,11 @@
-fastapi>=0.110
-uvicorn[standard]>=0.29
-python-multipart>=0.0.9
-psutil>=5.9
-pytest>=8.0
-httpx2>=2.0
+# Dependentele de baza pentru rulare pe laptop si Raspberry Pi 4 (offline wheelhouse)
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic>=2.9.0,<3.0.0
+python-multipart>=0.0.12,<1.0.0
+psutil>=6.0.0,<7.0.0
+pymupdf>=1.24.0,<2.0.0
+numpy>=1.26.0,<3.0.0
+onnxruntime>=1.19.0,<2.0.0
+tokenizers>=0.20.0,<1.0.0
+hnswlib>=0.8.0,<1.0.0
