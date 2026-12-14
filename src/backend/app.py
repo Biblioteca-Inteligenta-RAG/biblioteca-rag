@@ -43,7 +43,7 @@ def swagger_docs():
     )
 
 # Legăm rutele din fișierele lor la server
-app.include_router(router)
+app.include_router(router, prefix="/api")
 
 
 # ---------- Măsurarea timpilor ----------

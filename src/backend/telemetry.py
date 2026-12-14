@@ -8,7 +8,7 @@ import psutil
 from src.backend import config
 
 # Rutele pe care le măsurăm și numele lor în /metrics
-TRACKED = {"/upload": "upload", "/search": "search", "/qa": "qa"}
+TRACKED = {"/api/upload": "upload", "/api/search": "search", "/api/qa": "qa"}
 MAX_SAMPLES = 1000  # păstrăm doar ultimele 1000 de măsurători
 
 _started = time.time()

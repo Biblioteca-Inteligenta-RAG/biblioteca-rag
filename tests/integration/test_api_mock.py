@@ -16,20 +16,20 @@ client = TestClient(app)
 
 # ---------- /health ----------
 def test_health():
-    r = client.get("/health")
+    r = client.get("/api/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
 
     # ---------- CORS ----------
 def test_cors_permite_alta_origine():
-    r = client.get("/health", headers={"Origin": "http://localhost:3000"})
+    r = client.get("/api/health", headers={"Origin": "http://localhost:3000"})
     assert r.status_code == 200
     assert r.headers["access-control-allow-origin"] == "*"
 
 
 # ---------- /search ----------
 def test_search_ok():
-    r = client.post("/search", json={"query": "ce este python?"})
+    r = client.post("/api/search", json={"query": "ce este python?"})
     assert r.status_code == 200
     corp = r.json()
     assert corp["query"] == "ce este python?"
@@ -37,20 +37,20 @@ def test_search_ok():
 
 
 def test_search_query_gol():
-    r = client.post("/search", json={"query": "   "})
+    r = client.post("/api/search", json={"query": "   "})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "empty_query"
 
 
 def test_search_lipsa_query():
-    r = client.post("/search", json={})
+    r = client.post("/api/search", json={})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "invalid_parameter"
 
 
 # ---------- /qa ----------
 def test_qa_ok():
-    r = client.post("/qa", json={"question": "Ce este fotosinteza?"})
+    r = client.post("/api/qa", json={"question": "Ce este fotosinteza?"})
     assert r.status_code == 200
     corp = r.json()
     assert corp["answered"] is True
@@ -58,20 +58,20 @@ def test_qa_ok():
 
 
 def test_qa_intrebare_goala():
-    r = client.post("/qa", json={"question": "   "})
+    r = client.post("/api/qa", json={"question": "   "})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "empty_question"
 
 
 def test_qa_lipsa_intrebare():
-    r = client.post("/qa", json={})
+    r = client.post("/api/qa", json={})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "invalid_parameter"
 
 
 # ---------- /upload ----------
 def test_upload_ok():
-    r = client.post("/upload", files={"file": ("notite.txt", b"Salut")})
+    r = client.post("/api/upload", files={"file": ("notite.txt", b"Salut")})
     assert r.status_code == 201
     corp = r.json()
     assert corp["filename"] == "notite.txt"
@@ -79,57 +79,57 @@ def test_upload_ok():
 
 
 def test_upload_tip_nepermis():
-    r = client.post("/upload", files={"file": ("poza.png", b"abc")})
+    r = client.post("/api/upload", files={"file": ("poza.png", b"abc")})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "invalid_file_type"
 
 
 def test_upload_fisier_gol():
-    r = client.post("/upload", files={"file": ("gol.txt", b"")})
+    r = client.post("/api/upload", files={"file": ("gol.txt", b"")})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "empty_file"
 
 
 def test_upload_prea_mare(monkeypatch):
     monkeypatch.setattr(config, "MAX_UPLOAD_BYTES", 10)
-    r = client.post("/upload", files={"file": ("mare.txt", b"x" * 100)})
+    r = client.post("/api/upload", files={"file": ("mare.txt", b"x" * 100)})
     assert r.status_code == 413
     assert r.json()["error"]["code"] == "file_too_large"
 
 
 # ---------- /documents ----------
 def test_documents_lista_goala():
-    r = client.get("/documents")
+    r = client.get("/api/documents")
     assert r.status_code == 200
     assert r.json()["count"] == 0
 
 
 def test_documents_lista_dupa_upload():
-    client.post("/upload", files={"file": ("nota.txt", b"salut")})
-    r = client.get("/documents")
+    client.post("/api/upload", files={"file": ("nota.txt", b"salut")})
+    r = client.get("/api/documents")
     assert r.json()["count"] == 1
     assert r.json()["documents"][0]["filename"] == "nota.txt"
 
 
 def test_documents_stergere():
     document_id = client.post(
-        "/upload", files={"file": ("nota.txt", b"salut")}
+        "/api/upload", files={"file": ("nota.txt", b"salut")}
     ).json()["document_id"]
-    r = client.delete(f"/documents/{document_id}")
+    r = client.delete(f"/api/documents/{document_id}")
     assert r.status_code == 200
-    assert client.get("/documents").json()["count"] == 0
+    assert client.get("/api/documents").json()["count"] == 0
 
 
 def test_documents_stergere_inexistent():
-    r = client.delete("/documents/doc_00000000")
+    r = client.delete("/api/documents/doc_00000000")
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "document_not_found"
 
 
 # ---------- /metrics ----------
 def test_metrics():
-    client.post("/search", json={"query": "test"})
-    r = client.get("/metrics")
+    client.post("/api/search", json={"query": "test"})
+    r = client.get("/api/metrics")
     assert r.status_code == 200
     corp = r.json()
     assert corp["requests"]["search"] >= 1
@@ -139,22 +139,22 @@ def test_metrics():
 # ---------- reindexare ----------
 def test_documents_reindexare():
     document_id = client.post(
-        "/upload", files={"file": ("nota.txt", b"salut")}
+        "/api/upload", files={"file": ("nota.txt", b"salut")}
     ).json()["document_id"]
-    r = client.post(f"/documents/{document_id}/reindex")
+    r = client.post(f"/api/documents/{document_id}/reindex")
     assert r.status_code == 200
     assert r.json()["status"] == "reindexed"
 
 
 def test_documents_reindexare_inexistent():
-    r = client.post("/documents/doc_00000000/reindex")
+    r = client.post("/api/documents/doc_00000000/reindex")
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "document_not_found"
 
 
 def test_metrics_percentile():
-    client.post("/search", json={"query": "test"})
-    corp = client.get("/metrics").json()
+    client.post("/api/search", json={"query": "test"})
+    corp = client.get("/api/metrics").json()
     latenta = corp["latency_ms"]["search"]
     assert set(latenta) == {"avg", "p50", "p95"}
     assert latenta["p95"] >= latenta["p50"]
@@ -171,7 +171,7 @@ def test_docs_fara_internet():
 
 # ---------- stare documente și robustețe ----------
 def test_upload_format_si_status():
-    r = client.post("/upload", files={"file": ("nota.md", b"# Salut")})
+    r = client.post("/api/upload", files={"file": ("nota.md", b"# Salut")})
     corp = r.json()
     assert corp["format"] == "md"
     assert corp["status"] == "received"
@@ -182,10 +182,10 @@ def test_upload_cu_modul_ing_devine_indexed(monkeypatch):
     from src.backend import services
 
     monkeypatch.setattr(services, "ingest_document", lambda path: {"pages": 3, "chunks": 7})
-    corp = client.post("/upload", files={"file": ("nota.txt", b"salut")}).json()
+    corp = client.post("/api/upload", files={"file": ("nota.txt", b"salut")}).json()
     assert corp["status"] == "indexed"
     assert corp["pages"] == 3
-    assert client.get("/documents").json()["documents"][0]["chunks"] == 7
+    assert client.get("/api/documents").json()["documents"][0]["chunks"] == 7
 
 
 def test_upload_procesare_esuata_nu_blocheaza_serverul(monkeypatch):
@@ -195,26 +195,26 @@ def test_upload_procesare_esuata_nu_blocheaza_serverul(monkeypatch):
         raise ValueError("PDF corupt")
 
     monkeypatch.setattr(services, "ingest_document", strica)
-    r = client.post("/upload", files={"file": ("rau.txt", b"salut")})
+    r = client.post("/api/upload", files={"file": ("rau.txt", b"salut")})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "processing_failed"
     assert not list(config.UPLOAD_DIR.glob("doc_*"))
-    assert client.get("/health").status_code == 200
+    assert client.get("/api/health").status_code == 200
 
 
 def test_documents_fisa_stricata_nu_blocheaza_lista():
-    client.post("/upload", files={"file": ("nota.txt", b"salut")})
+    client.post("/api/upload", files={"file": ("nota.txt", b"salut")})
     (config.UPLOAD_DIR / "doc_aaaaaaaa.json").write_text("{nu e json", encoding="utf-8")
-    r = client.get("/documents")
+    r = client.get("/api/documents")
     assert r.status_code == 200
     assert r.json()["count"] == 1
 
 
 # ---------- telemetrie completă ----------
 def test_metrics_complete():
-    client.post("/upload", files={"file": ("nota.txt", b"salut")})
-    client.post("/search", json={"query": "test"})
-    date = client.get("/metrics").json()
+    client.post("/api/upload", files={"file": ("nota.txt", b"salut")})
+    client.post("/api/search", json={"query": "test"})
+    date = client.get("/api/metrics").json()
     for cheie in [
         "uptime_s", "requests", "latency_ms", "stages_ms",
         "ingest", "ram_mb", "ram_mb_idle", "ram_mb_peak",
