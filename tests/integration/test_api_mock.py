@@ -50,7 +50,7 @@ def test_search_lipsa_query():
 
 # ---------- /qa ----------
 def test_qa_ok():
-    r = client.post("/api/qa", json={"question": "Ce este fotosinteza?"})
+    r = client.post("/api/ask", json={"question": "Ce este fotosinteza?"})
     assert r.status_code == 200
     corp = r.json()
     assert corp["answered"] is True
@@ -58,13 +58,13 @@ def test_qa_ok():
 
 
 def test_qa_intrebare_goala():
-    r = client.post("/api/qa", json={"question": "   "})
+    r = client.post("/api/ask", json={"question": "   "})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "empty_question"
 
 
 def test_qa_lipsa_intrebare():
-    r = client.post("/api/qa", json={})
+    r = client.post("/api/ask", json={})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "invalid_parameter"
 

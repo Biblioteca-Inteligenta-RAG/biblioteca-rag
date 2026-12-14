@@ -11,7 +11,7 @@ from src.backend import config
 TRACKED = {
     ("POST", "/api/documents"): "upload",
     ("POST", "/api/search"): "search",
-    ("POST", "/api/qa"): "qa",
+    ("POST", "/api/ask"): "qa",
 }
 MAX_SAMPLES = 1000  # păstrăm doar ultimele 1000 de măsurători
 
