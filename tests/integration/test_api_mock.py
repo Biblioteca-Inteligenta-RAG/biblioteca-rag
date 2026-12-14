@@ -20,6 +20,12 @@ def test_health():
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
 
+    # ---------- CORS ----------
+def test_cors_permite_alta_origine():
+    r = client.get("/health", headers={"Origin": "http://localhost:3000"})
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "*"
+
 
 # ---------- /search ----------
 def test_search_ok():
